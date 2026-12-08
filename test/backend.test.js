@@ -111,10 +111,10 @@ test("o servidor mantém os três áudios oficiais em todos os perfis", () => {
   });
 });
 
-test("o evento da tela transmite o prêmio, mas nunca o nome da pessoa", () => {
+test("o nome só entra no envelope assinado das TVs e fica fora da consulta pública", () => {
   const ctx = backend();
   const cache = new Map();
-  const propriedades = new Map();
+  const propriedades = new Map([["ROULETTE_RELAY_SECRET", "segredo-ficticio-teste-tv"]]);
   ctx.CacheService = { getScriptCache: () => ({
     put: (chave, valor) => cache.set(chave, valor),
     get: (chave) => cache.get(chave) || null
@@ -138,6 +138,10 @@ test("o evento da tela transmite o prêmio, mas nunca o nome da pessoa", () => {
   assert.equal(evento.idEvento, `${evento.idGiro}_${evento.iniciarEm}`);
   assert.equal("nome" in evento, false);
   assert.doesNotMatch(JSON.stringify(evento), /Nome que não pode vazar/);
+  const envelope = ctx.assinarEnvelopeRelay(evento, "Participante fictício");
+  const payload = Buffer.from(envelope.split(".")[0], "base64url").toString("utf8");
+  assert.equal(JSON.parse(payload).nomeParticipante, "Participante fictício");
+  assert.equal(JSON.parse(payload).idEvento, evento.idEvento);
 
   const repetidoAntesDoInicio = JSON.parse(JSON.stringify(ctx.tentarPublicarEventoGiro({
     idGiro: "1234567890abcdef",
@@ -160,6 +164,7 @@ test("o evento da tela transmite o prêmio, mas nunca o nome da pessoa", () => {
   assert.equal(eventoRecuperado.iniciarEm, evento.iniciarEm);
   assert.equal(eventoRecuperado.idEvento, evento.idEvento);
   assert.equal("premios" in eventoRecuperado, false);
+  assert.equal("nomeParticipante" in eventoRecuperado, false);
   assert.doesNotMatch(JSON.stringify(eventoRecuperado), /Nome que não pode vazar/);
   assert.equal(ctx.obterUltimoGiro("").idGiro, "1234567890abcdef");
 });

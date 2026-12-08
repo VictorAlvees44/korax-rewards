@@ -373,7 +373,7 @@ function sortearERegistrarGiro(corpo) {
         repetido.dados.iniciarEm = eventoRepetido.iniciarEm;
         repetido.dados.duracaoGiroMs = eventoRepetido.duracaoGiroMs;
         repetido.dados.voltasMinimas = eventoRepetido.voltasMinimas;
-        repetido.dados.relayEnvelope = assinarEnvelopeRelay(eventoRepetido);
+        repetido.dados.relayEnvelope = assinarEnvelopeRelay(eventoRepetido, repetido.dados.nome);
       }
       repetido.dados.emailEnvelope = assinarEnvelopeEmail(repetido.dados);
       return repetido;
@@ -404,7 +404,7 @@ function sortearERegistrarGiro(corpo) {
     resultado.idEvento = evento.idEvento;
     resultado.criadoEm = evento.criadoEm;
     resultado.iniciarEm = evento.iniciarEm;
-    resultado.relayEnvelope = assinarEnvelopeRelay(evento);
+    resultado.relayEnvelope = assinarEnvelopeRelay(evento, resultado.nome);
   }
   resultado.emailEnvelope = assinarEnvelopeEmail(resultado);
   return { status: "sucesso", dados: resultado };
@@ -469,12 +469,13 @@ function registrarGiroRecente(resultado, agora) {
   props.setProperty(CHAVE_INDICE_GIROS_RECENTES, JSON.stringify(indice));
 }
 
-function assinarEnvelopeRelay(evento) {
+function assinarEnvelopeRelay(evento, nomeParticipante) {
   return assinarEnvelope({
     kind: "roulette", v: 1,
     idGiro: evento.idGiro,
     idEvento: evento.idEvento,
     perfil: evento.perfil,
+    nomeParticipante: nomeParticipante,
     premio: evento.premio,
     premios: evento.premios,
     criadoEm: evento.criadoEm,

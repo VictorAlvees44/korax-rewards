@@ -88,9 +88,10 @@ test("o resultado diferencia visualmente premios positivos e negativos nas TVs",
 });
 
 test("a TV mantém o resultado visível antes de liberar o Corporate Screen", () => {
-  const trecho = legacy.slice(legacy.indexOf("  function runEvent(event) {"), legacy.indexOf("  function rememberEvent(id) {"));
+  const trecho = legacy.slice(legacy.indexOf("  function runEvent("), legacy.indexOf("  function rememberEvent(id) {"));
   const notificacoes = [];
   let concluirResultado;
+  let participante;
   const estado = {
     profile: "Comercial",
     config: { premios: [], roleta: {} },
@@ -110,10 +111,11 @@ test("a TV mantém o resultado visível antes de liberar o Corporate Screen", ()
     playAudio() {},
     byId: () => null,
     animateSpin: (_premio, done, onStart) => { onStart(); done(); },
-    showResult: (_premio, onFinished) => { concluirResultado = onFinished; },
+    showResult: (_premio, onFinished, nome) => { concluirResultado = onFinished; participante = nome; },
     notifyPlayback: (fase) => notificacoes.push(fase)
   };
-  vm.runInNewContext(trecho + ';runEvent({perfil:"Comercial",premio:{id:"a",nome:"Chocolate"},premios:[{id:"a",nome:"Chocolate"},{id:"b",nome:"Café"}]});', contexto);
+  vm.runInNewContext(trecho + ';runEvent({perfil:"Comercial",premio:{id:"a",nome:"Chocolate"},premios:[{id:"a",nome:"Chocolate"},{id:"b",nome:"Café"}]}, "Pessoa de teste");', contexto);
+  assert.equal(participante, "Pessoa de teste");
   assert.deepEqual(notificacoes, ["STARTED"]);
   assert.equal(typeof concluirResultado, "function");
   concluirResultado();
@@ -129,7 +131,7 @@ test("o giro avisa o Corporate Screen e mantém o polling como contingência", (
 });
 
 test("a TV preserva a descrição do resultado mesmo quando a lista de fatias é compacta", () => {
-  const trecho = legacy.slice(legacy.indexOf("  function runEvent(event) {"), legacy.indexOf("  function rememberEvent(id) {"));
+  const trecho = legacy.slice(legacy.indexOf("  function runEvent("), legacy.indexOf("  function rememberEvent(id) {"));
   let resultado;
   const contexto = {
     managedRelay: false,
@@ -140,6 +142,33 @@ test("a TV preserva a descrição do resultado mesmo quando a lista de fatias é
   };
   vm.runInNewContext(trecho + ';runEvent({perfil:"Comercial",premio:{id:"a",nome:"Chocolate",descricao:"Retirar no comercial"},premios:[{id:"a",nome:"Chocolate"},{id:"b",nome:"Café"}]});', contexto);
   assert.equal(resultado.descricao, "Retirar no comercial");
+});
+
+test("a TV acrescenta o nome a um giro já em exibição sem repetir a animação", () => {
+  const trecho = legacy.slice(legacy.indexOf("  function receiveCorporateScreenWake("), legacy.indexOf("  function notifyReady("));
+  const origem = "https://telas.telacorporativa.com.br";
+  const parent = {};
+  const id = "a".repeat(32);
+  const participante = { textContent: "", style: {} };
+  const overlay = { style: { display: "block" } };
+  const estado = { config: {}, lastEventId: id, activeResultId: id, participantName: "" };
+  const contexto = vm.createContext({
+    state: estado, PARENT_ORIGIN: origem, managedRelay: true, EVENT_WINDOW_MS: 120000,
+    window: { parent },
+    byId: (nome) => nome === "resultadoLegadoParticipante" ? participante : overlay,
+    runEvent: () => { throw new Error("O giro já começou"); }
+  });
+  const dados = {
+    type: "CORPORATE_SCREEN_ROULETTE_WAKE", eventId: id,
+    event: { idEvento: id, criadoEm: new Date().toISOString(), nomeParticipante: "Pessoa <da Korax>" }
+  };
+  contexto.mensagem = { origin: origem, source: {}, data: dados };
+  vm.runInContext(trecho + ";receiveCorporateScreenWake(mensagem);", contexto);
+  assert.equal(participante.textContent, "");
+  contexto.mensagem.source = parent;
+  vm.runInContext("receiveCorporateScreenWake(mensagem);", contexto);
+  assert.equal(participante.textContent, "Pessoa <da Korax>");
+  assert.equal(participante.style.display, "block");
 });
 
 test("o receptor automático fica pronto antes de buscar o visual, sem girar sozinho", () => {

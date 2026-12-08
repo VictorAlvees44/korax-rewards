@@ -42,6 +42,8 @@
     spinGeneration: 0,
     startTimer: 0,
     lastEventId: "",
+    activeResultId: "",
+    participantName: "",
     pollTimer: 0,
     resultTimer: 0,
     pollGeneration: 0
@@ -478,13 +480,13 @@
     raf(frame);
   }
 
-  function showResult(prize, onFinished) {
+  function showResult(prize, onFinished, participantName) {
     var overlay = byId("resultadoLegado");
     if (!overlay) {
       overlay = document.createElement("div");
       overlay.id = "resultadoLegado";
       overlay.className = "resultado-legado";
-      overlay.innerHTML = '<div class="resultado-legado__caixa"><div id="resultadoLegadoSelo" class="resultado-legado__selo">&#10003;</div><div id="resultadoLegadoKicker" class="resultado-legado__kicker"></div><div id="resultadoLegadoTitulo" class="resultado-legado__titulo"></div><div id="resultadoLegadoPremio" class="resultado-legado__premio"></div><div id="resultadoLegadoDescricao" class="resultado-legado__descricao"></div></div>';
+      overlay.innerHTML = '<div class="resultado-legado__caixa"><div id="resultadoLegadoSelo" class="resultado-legado__selo">&#10003;</div><div id="resultadoLegadoKicker" class="resultado-legado__kicker"></div><div id="resultadoLegadoTitulo" class="resultado-legado__titulo"></div><div id="resultadoLegadoParticipante" class="resultado-legado__participante"></div><div id="resultadoLegadoPremio" class="resultado-legado__premio"></div><div id="resultadoLegadoDescricao" class="resultado-legado__descricao"></div></div>';
       document.body.appendChild(overlay);
     }
     var positive = prize.positivo !== false;
@@ -492,6 +494,9 @@
     byId("resultadoLegadoSelo").innerHTML = positive ? "&#10003;" : "&#8635;";
     byId("resultadoLegadoKicker").innerHTML = positive ? "PR&Ecirc;MIO CONQUISTADO" : "TENTE NOVAMENTE";
     byId("resultadoLegadoTitulo").innerHTML = positive ? "PARAB&Eacute;NS!" : "N&Atilde;O FOI DESSA VEZ";
+    var participantNode = byId("resultadoLegadoParticipante");
+    participantNode.textContent = participantName || "";
+    participantNode.style.display = participantName ? "block" : "none";
     byId("resultadoLegadoPremio").innerHTML = escapeHtml(prize.nome || "Resultado");
     var description = prize.descricao || (positive ? "" : "Uma nova chance vem por ai.");
     var descriptionNode = byId("resultadoLegadoDescricao");
@@ -501,6 +506,9 @@
     window.clearTimeout(state.resultTimer);
     state.resultTimer = window.setTimeout(function () {
       overlay.style.display = "none";
+      participantNode.textContent = "";
+      state.activeResultId = "";
+      state.participantName = "";
       state.resultTimer = 0;
       if (onFinished) onFinished();
     }, RESULT_DISPLAY_MS);
@@ -526,14 +534,18 @@
     return Math.max(0, Math.min(10000, Math.round(synchronizedStartAt(event) - new Date().getTime())));
   }
 
-  function runEvent(event) {
+  function runEvent(event, participantName) {
     if (!event || !event.premio || !event.perfil || (state.spinning && !managedRelay)) return;
+    state.activeResultId = String(event.idEvento || event.idGiro || "");
+    state.participantName = participantName || "";
     state.spinGeneration += 1;
     window.clearTimeout(state.startTimer);
     window.clearTimeout(state.resultTimer);
     state.resultTimer = 0;
     var previousResult = byId("resultadoLegado");
     if (previousResult) previousResult.style.display = "none";
+    var previousParticipant = byId("resultadoLegadoParticipante");
+    if (previousParticipant) previousParticipant.textContent = "";
     function start() {
       if (event.premios && event.premios.length >= 2) state.config.premios = event.premios;
       state.config.roleta = state.config.roleta || {};
@@ -558,7 +570,7 @@
           state.spinning = false;
           // O Corporate Screen oculta o receptor ao receber FINISHED. Avisa
           // somente depois de exibir o resultado completo na TV.
-          showResult(selected, function () { notifyPlayback("FINISHED", event); });
+          showResult(selected, function () { notifyPlayback("FINISHED", event); }, state.participantName);
         }, function () { notifyPlayback("STARTED", event); });
       }, delay);
     }
@@ -615,8 +627,12 @@
       window.clearTimeout(state.resultTimer);
       state.resultTimer = 0;
       state.spinning = false;
+      state.activeResultId = "";
+      state.participantName = "";
       var visibleResult = byId("resultadoLegado");
       if (visibleResult) visibleResult.style.display = "none";
+      var visibleParticipant = byId("resultadoLegadoParticipante");
+      if (visibleParticipant) visibleParticipant.textContent = "";
       stopAudio("audioGiro"); stopAudio("audioVitoria"); stopAudio("audioDerrota");
       return;
     }
@@ -626,9 +642,21 @@
       var eventId = String(data.event.idEvento || data.event.idGiro || "");
       var createdAt = Date.parse(data.event.criadoEm || "");
       var age = new Date().getTime() - createdAt;
-      if (eventId && eventId !== state.lastEventId && !isNaN(createdAt) && age >= -30000 && age <= EVENT_WINDOW_MS) {
+      if (eventId === data.eventId && !isNaN(createdAt) && age >= -30000 && age <= EVENT_WINDOW_MS) {
+        var participantName = typeof data.event.nomeParticipante === "string" ? data.event.nomeParticipante.slice(0, 60) : "";
+        if (eventId === state.activeResultId && participantName) {
+          state.participantName = participantName;
+          var result = byId("resultadoLegado");
+          var participant = byId("resultadoLegadoParticipante");
+          if (participant && result && result.style.display === "block") {
+            participant.textContent = participantName;
+            participant.style.display = "block";
+          }
+          return;
+        }
+        if (eventId === state.lastEventId) return;
         rememberEvent(eventId);
-        runEvent(data.event);
+        runEvent(data.event, participantName);
         return;
       }
     }

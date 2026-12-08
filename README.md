@@ -38,7 +38,7 @@ Painel /admin ── login privado Google Workspace ──> sessão assinada (8 
 - A chave de assinatura nunca sai das propriedades do Apps Script. O navegador recebe apenas um token temporário de oito horas, mantido no `sessionStorage` da aba.
 - O backend limita cada identificador de navegador a 20 giros por janela de cinco minutos. Esse limite reduz abuso acidental, mas não substitui CAPTCHA/WAF quando o link for divulgado em larga escala.
 - O painel valida a sessão corporativa em uma chamada curta, carrega só o perfil ativo na entrada e busca a biblioteca completa apenas ao abrir **Perfis**.
-- A tela remota recebe ID, perfil e prêmio por um evento temporário. O nome do participante não é transmitido para a Corporate Screen.
+- O Corporate Screen recebe o nome informado e o resultado no evento temporário assinado e os exibe nas TVs autorizadas. A consulta pública do giro informa apenas os dados do sorteio.
 - O evento enviado à Cloudflare usa HMAC-SHA-256. A chave compartilhada fica somente nas propriedades do Apps Script e nos segredos do Worker.
 
 ## Implantar o Google Apps Script
@@ -134,7 +134,7 @@ O navegador do player deve permanecer aberto antes do giro. O player guarda o ú
 
 ## E-mail e idempotência
 
-O sorteio responde antes de enviar e-mail. O navegador dispara uma segunda requisição assinada, e o Apps Script deduplica a notificação para não enviar duas vezes em uma repetição de rede. O e-mail contém nome, data e prêmio; esses dados não passam pela Cloudflare nem chegam às TVs.
+O sorteio responde antes de enviar e-mail. O navegador dispara uma segunda requisição assinada, e o Apps Script deduplica a notificação para não enviar duas vezes em uma repetição de rede. O e-mail contém nome, data e prêmio. A transmissão às TVs usa seu próprio evento assinado.
 
 O controle técnico recente usa propriedades temporárias do Apps Script, sem o nome do participante. A implantação é independente de Google Sheets; o código e o manifesto não usam a API nem o escopo de planilhas. Antes de apagar uma planilha que hospedava uma instalação antiga, migre o script para um projeto independente, publique e valide os novos links e arquive as implantações antigas. A pasta `RoletaCorp_Perfis` contém os perfis em uso e deve ser preservada.
 
